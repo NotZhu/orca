@@ -58,21 +58,16 @@ try {
       true
     )
     window.api.pty.onData((p) => {
-      if (k && !k.data && p.id === id && p.data.includes(k.ch)) {
-        k.data = performance.now() - k.t
-      }
-    })
-    new MutationObserver(() => {
-      if (k?.data && !k.screen) {
-        k.screen = performance.now() - k.t
-        L.keys.push(k)
+      if (k && p.id === id && p.data.includes(k.ch)) {
+        const key = k
         k = null
+        key.data = performance.now() - key.t
+        // the frame after arrival is the first that can show the character
+        requestAnimationFrame(() => {
+          key.screen = performance.now() - key.t
+          L.keys.push(key)
+        })
       }
-    }).observe(document.querySelector('.xterm-screen') ?? document.body, {
-      subtree: true,
-      childList: true,
-      characterData: true,
-      attributes: true
     })
     new PerformanceObserver((l) =>
       l.getEntries().forEach((e) => {
