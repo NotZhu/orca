@@ -5,6 +5,7 @@ on:
     branches: [nwparker/scratch-core-load-runner]
 permissions:
   contents: read
+  actions: read
 concurrency:
   group: scratch-core-load
   cancel-in-progress: true
@@ -16,6 +17,7 @@ env:
   NOCAP: '1'
 jobs:
   build:
+    if: false # reuse the build of run 51536118644
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -52,7 +54,6 @@ jobs:
       - uses: actions/upload-artifact@v7
         with: { name: lab, path: ~/lab.tar.zst, compression-level: 0, retention-days: 3 }
   aa:
-    needs: build
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     strategy: { fail-fast: false, matrix: { n: [1, 2, 3, 4] } }
@@ -63,8 +64,9 @@ jobs:
       - uses: ./.github/actions/install-node-dependencies
         with: { native-runtime: electron }
       - uses: actions/download-artifact@v8
-        with: { name: lab, path: /tmp/lab }
-      - run: sudo tar -C / --zstd --same-owner -xf /tmp/lab/lab.tar.zst && rm -rf /tmp/lab && bash lab/coreload/setup.sh && nproc && free -m
+        with:
+          { name: lab, path: /tmp/lab, run-id: '51536118644', github-token: '${{ github.token }}' }
+      - run: tar -C / --zstd -xf /tmp/lab/lab.tar.zst && rm -rf /tmp/lab && bash lab/coreload/setup.sh && nproc && free -m
       - name: Measure
         env: { JOB: '${{ github.job }}', N: '${{ matrix.n }}' }
         run: bash lab/coreload/job.sh "$JOB" "$N"
@@ -94,13 +96,11 @@ jobs:
     strategy: { fail-fast: false, matrix: { n: [1, 2, 3, 4, 5, 6] } }
     steps: *lab_steps
   typing:
-    needs: build
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     strategy: { fail-fast: false, matrix: { n: [1, 2] } }
     steps: *lab_steps
   profile:
-    needs: build
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     strategy: { fail-fast: false, matrix: { n: [1] } }
