@@ -54,6 +54,7 @@ jobs:
       - uses: actions/upload-artifact@v7
         with: { name: lab, path: ~/lab.tar.zst, compression-level: 0, retention-days: 3 }
   aa:
+    if: false
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     strategy: { fail-fast: false, matrix: { n: [1, 2, 3, 4] } }
@@ -79,6 +80,7 @@ jobs:
             retention-days: 14
           }
   agree:
+    if: false
     needs: aa
     if: always() && needs.aa.result != 'skipped'
     runs-on: ubuntu-24.04
@@ -90,18 +92,26 @@ jobs:
         with: { pattern: result-aa-*, path: res, merge-multiple: true }
       - run: node lab/coreload/gate.mjs res
   rounds:
+    if: false
     needs: agree
     runs-on: ubuntu-24.04
     timeout-minutes: 180
     strategy: { fail-fast: false, matrix: { n: [1, 2, 3, 4, 5, 6] } }
     steps: *lab_steps
   typing:
+    if: false
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     strategy: { fail-fast: false, matrix: { n: [1, 2] } }
     steps: *lab_steps
   profile:
+    if: false
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     strategy: { fail-fast: false, matrix: { n: [1] } }
+    steps: *lab_steps
+  busy:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy: { fail-fast: false, matrix: { n: [1, 2] } }
     steps: *lab_steps
