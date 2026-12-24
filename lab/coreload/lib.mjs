@@ -254,3 +254,33 @@ export const names = (app) =>
         ])
     )
   )
+/** One-time tips cover the page and take focus; closing them is not part of the measured work. */
+export async function dismissCards(page, ms) {
+  const seen = []
+  for (const end = Date.now() + ms; Date.now() < end; await sleep(700)) {
+    const hit = await page.evaluate(() => {
+      const shown = [...document.querySelectorAll('button')].filter(
+        (b) => b.getBoundingClientRect().width > 0 && !b.closest('[role=tab],[role=tablist]')
+      )
+      const card = shown.find(
+        (b) =>
+          /^(not now|no thanks|got it|dismiss|maybe later|skip)$/i.test(b.innerText.trim()) ||
+          /setup script|dismiss/i.test(b.getAttribute('aria-label') ?? '')
+      )
+      if (card) {
+        const label = card.innerText.trim() || card.getAttribute('aria-label')
+        card.click()
+        return label
+      }
+      const dialog = document.querySelector('[role=dialog]')
+      return dialog ? `dialog ${dialog.innerText.slice(0, 40)}` : null
+    })
+    if (hit?.startsWith('dialog')) {
+      await page.keyboard.press('Escape')
+    }
+    if (hit) {
+      seen.push(hit)
+    }
+  }
+  return seen
+}

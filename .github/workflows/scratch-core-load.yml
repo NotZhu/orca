@@ -38,10 +38,11 @@ jobs:
           grep -rl LAB_NODE_DAEMON_ENTRY out/main; grep -c LAB_NODE_DAEMON_ENTRY $C/core/orca-runtime-core
       - name: Seed the synthetic profile
         run: |
-          set -e; bash lab/coreload/setup.sh; cd ~/.cache/coreload/lab; bash corpus.sh > /dev/null; timeout 900 node seed.mjs
+          set -e; bash lab/coreload/setup.sh; cd ~/.cache/coreload/lab; bash corpus.sh > /dev/null; timeout 900 node seed.mjs; timeout 600 node tips.mjs
       - name: Smoke all arms
         run: |
           cd ~/.cache/coreload/lab; for a in M D Y; do SCALE=0.15 IDLE_S=10 timeout 400 node run.mjs smoke-$a $a | cut -c1-1500; done; timeout 200 node echo.mjs D smoke; cat ../runs/echo.jsonl
+          node -e 'const fs=require("fs");let bad=0;for(const a of "MDY"){const r=JSON.parse(fs.readFileSync("../runs/smoke-"+a+".json"));console.log(a,r.cards,r.problems,r.error);if(r.problems.length||r.error)bad=1}process.exit(bad)'
       - if: always()
         uses: actions/upload-artifact@v7
         with: { name: smoke, path: ~/.cache/coreload/runs, retention-days: 7 }

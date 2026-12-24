@@ -16,7 +16,8 @@ import {
   killLab,
   census,
   total,
-  names
+  names,
+  dismissCards
 } from './lib.mjs'
 const [label, arm, ...after] = process.argv.slice(2),
   R = { label, arm, at: new Date().toISOString(), mem: {}, problems: [], load: [] }
@@ -178,6 +179,7 @@ const cpuDiff = (a, b) => {
 try {
   await page.setViewportSize({ width: 1500, height: 950 }).catch(() => {})
   await closeStartupDialogs(page, R.problems)
+  R.cards = await dismissCards(page, 5000)
   await pinClassicWorktreeCards(page)
   await page.evaluate(() => window.__store.getState().setRightSidebarOpen(false))
   say('ready', R.readyMs)

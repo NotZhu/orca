@@ -1,7 +1,7 @@
 // painted window on a private display: key press -> character in the window, -> screen update, -> next paint
 import fs from 'node:fs'
 import { execFileSync } from 'node:child_process'
-import { C, G, LIVE, UD, launch, close, sleep, killLab, pct } from './lib.mjs'
+import { C, G, LIVE, UD, launch, close, sleep, killLab, dismissCards, pct } from './lib.mjs'
 const T = await import(`${G}fleet-gate-combined-load-typing.mjs`)
 const [arm, tag, flood] = process.argv.slice(2)
 await killLab()
@@ -12,6 +12,7 @@ const x = await launch(arm, `${C}/runs/echo.log`)
 const { page, app } = x
 try {
   await sleep(12000)
+  await dismissCards(page, 5000)
   await app.evaluate(({ BrowserWindow }) => {
     if (process.env.DISPLAY !== ':211') {
       throw new Error('wrong display')
