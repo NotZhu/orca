@@ -82,7 +82,6 @@ jobs:
   agree:
     if: false
     needs: aa
-    if: always() && needs.aa.result != 'skipped'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
