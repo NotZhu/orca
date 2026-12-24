@@ -1,0 +1,106 @@
+# SCRATCH, never merged: paired core load measurement on synthetic data
+name: scratch core load
+on:
+  push:
+    branches: [nwparker/scratch-core-load-runner]
+permissions:
+  contents: read
+concurrency:
+  group: scratch-core-load
+  cancel-in-progress: true
+env:
+  ORCA_BACKGROUND_LAUNCH: '1'
+  ORCA_TELEMETRY_DISABLED: '1'
+  DO_NOT_TRACK: '1'
+  LAB_W: ${{ github.workspace }}
+  NOCAP: '1'
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v6
+        with: { persist-credentials: false }
+      - run: bash .github/scripts/install-ubuntu-apt-packages.sh build-essential python3 xvfb zstd
+      - uses: ./.github/actions/install-node-dependencies
+        with: { native-runtime: electron }
+      - name: Build app, helpers and both Bun binaries
+        run: |
+          set -e; C=$HOME/.cache/coreload; mkdir -p $C/{tmp,ship,core}; export ORCAD_BUN_EXECUTABLE=$PWD/node_modules/.bin/bun
+          for d in orca-sidecar orca-terminal-host; do (cd native/$d && CARGO_TARGET_DIR=$HOME/target-$d cargo build --release --locked); mkdir -p native/$d/.build/linux-x64; cp $HOME/target-$d/release/$d native/$d/.build/linux-x64/; done
+          VITE_EXPOSE_STORE=true ORCA_CI_MAIN_SOURCEMAPS=0 pnpm run build:electron-vite:parallel --mode e2e
+          cp -r out/renderer $C/renderer-e2e; cp -r out/preload $C/preload-e2e; rm -rf out/main
+          pnpm run build:electron-vite; pnpm run build:cli
+          rm -rf out/renderer out/preload; mv $C/renderer-e2e out/renderer; mv $C/preload-e2e out/preload
+          cat lab/coreload/prof-inject.cjs >> out/main/backend-entry.js; cat lab/coreload/prof-inject.cjs >> out/main/index.js
+          node config/scripts/desktop-build/build-desktop-bun-aot-runtime.mjs --core --out-dir $C/core
+          node config/scripts/desktop-build/build-desktop-bun-aot-runtime.mjs --out-dir $C/ship
+          grep -rl LAB_NODE_DAEMON_ENTRY out/main; grep -c LAB_NODE_DAEMON_ENTRY $C/core/orca-runtime-core
+      - name: Seed the synthetic profile
+        run: |
+          set -e; bash lab/coreload/setup.sh; cd ~/.cache/coreload/lab; bash corpus.sh > /dev/null; timeout 900 node seed.mjs
+      - name: Smoke all arms
+        run: |
+          cd ~/.cache/coreload/lab; for a in M D Y; do SCALE=0.15 IDLE_S=10 timeout 400 node run.mjs smoke-$a $a | cut -c1-1500; done; timeout 200 node echo.mjs D smoke; cat ../runs/echo.jsonl
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with: { name: smoke, path: ~/.cache/coreload/runs, retention-days: 7 }
+      - name: Pack
+        run: |
+          tar -C / --zstd -cf $HOME/lab.tar.zst "${GITHUB_WORKSPACE#/}/out" "${GITHUB_WORKSPACE#/}/native/orca-sidecar/.build" "${GITHUB_WORKSPACE#/}/native/orca-terminal-host/.build" "${HOME#/}/.cache/coreload/"{ship,core,seed,corpus,long.json}; ls -la $HOME/lab.tar.zst
+      - uses: actions/upload-artifact@v7
+        with: { name: lab, path: ~/lab.tar.zst, compression-level: 0, retention-days: 3 }
+  aa:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    strategy: { fail-fast: false, matrix: { n: [1, 2, 3, 4] } }
+    steps: &lab_steps
+      - uses: actions/checkout@v6
+        with: { persist-credentials: false }
+      - run: bash .github/scripts/install-ubuntu-apt-packages.sh xvfb zstd
+      - uses: ./.github/actions/install-node-dependencies
+        with: { native-runtime: electron }
+      - uses: actions/download-artifact@v8
+        with: { name: lab, path: /tmp/lab }
+      - run: sudo tar -C / --zstd --same-owner -xf /tmp/lab/lab.tar.zst && rm -rf /tmp/lab && bash lab/coreload/setup.sh && nproc && free -m
+      - name: Measure
+        env: { JOB: '${{ github.job }}', N: '${{ matrix.n }}' }
+        run: bash lab/coreload/job.sh "$JOB" "$N"
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          {
+            name: 'result-${{ github.job }}-${{ matrix.n }}',
+            path: ~/.cache/coreload/runs,
+            retention-days: 14
+          }
+  agree:
+    needs: aa
+    if: always() && needs.aa.result != 'skipped'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with: { persist-credentials: false }
+      - uses: actions/download-artifact@v8
+        with: { pattern: result-aa-*, path: res, merge-multiple: true }
+      - run: node lab/coreload/gate.mjs res
+  rounds:
+    needs: agree
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    strategy: { fail-fast: false, matrix: { n: [1, 2, 3, 4, 5, 6] } }
+    steps: *lab_steps
+  typing:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    strategy: { fail-fast: false, matrix: { n: [1, 2] } }
+    steps: *lab_steps
+  profile:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy: { fail-fast: false, matrix: { n: [1] } }
+    steps: *lab_steps

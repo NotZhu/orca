@@ -1,0 +1,18 @@
+Written before any load measurement. Arms: M = today's default (core in Electron main, shipped helpers on Bun, daemon on Node),
+D = core in backend process on Electron, Y = core in backend process on Bun AOT. All paired per round, order rotated, >=6 rounds.
+A round counts only if all 3 arms did the full work and no 1-min load sample was above 12.
+GO needs all of, Y against M:
+ 1. Memory, whole app: PSS and Private_Dirty both lower in >=5 of 6 rounds, median saving >=100 MB, under load AND 10 min after load.
+    (150-350 MB was the claim; 100 is the floor at which a second 220 MB binary and the migration are worth it.)
+ 2. CPU for the same work, all Orca processes: median <= +5%.
+ 3. Core request delay under load (status.get at 20/s on its socket) p99: median <= +10% or <= +2 ms. Main-process loop p99: not worse.
+ 4. Typing echo under load p95: median <= +10% or <= +2 ms.
+ 5. Start to usable window: median <= +5%.
+NO-GO if 1 fails under load. GO ONLY IF X if 1 passes and 2-5 fail for a cause that can be named and fixed.
+Amendment, still before any measured round: Chromium's DeferRendererTasksAfterInput holds message-port delivery after a key press until the next
+frame (50 ms cap in a hidden window). It affects any backend-core arm and has a one-line fix, so D and Y run with that feature off (LAB_FIX=1); typing
+without the fix is reported apart, in a painted window. After-30-min samples: M and Y in rounds 2, 4, 6. Any sample above load 12 aborts the round.
+GitHub runners, written before any runner result: the limits above are unchanged. Each runner is a private 4-core VM, so the load-12 cap, which is there
+to catch other people's work on a shared 32-core machine, is replaced by an identical-arm check: M,M and Y,Y pairs must have median differences within
+50 MB (PSS and Private_Dirty, under load and 1 min after) and 5% CPU, over at least 6 pairs. One job runs all three arms; order rotates per job.
+Every arm of every job must finish the full work, or that job's round is dropped. All arms sample 1, 10 and 30 min after load.

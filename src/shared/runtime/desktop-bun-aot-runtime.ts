@@ -84,6 +84,9 @@ export function resolveStagedHelperBunAotRuntimePath(helper: BunAotStagedHelper)
   if (process.env[ORCA_DISABLE_BUN_AOT_RUNTIME_ENV] === '1') {
     return null
   }
+  if (helper === 'terminal-daemon' && process.env.LAB_CORELOAD === '1') {
+    return null
+  }
   const resolver = installedSlot()[STAGED_HELPER_SLOT]
   if (resolver) {
     return resolver(helper)

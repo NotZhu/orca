@@ -255,6 +255,18 @@ export function spawnDaemonChildProcess(
     stdio: ['ignore', 'ignore', 'pipe', 'ipc']
   }
   const unwrapped = !useDurableScope && !appImage && !extractedGeneration
+  // LAB ONLY
+  if (process.env.LAB_NODE_DAEMON_ENTRY) {
+    deleteEnvKeys(daemonEnv, ['BUN_OPTIONS', 'BUN_BE_BUN', 'ORCA_TERMINAL_HOST_BIN'])
+    return forkProcess({
+      ...childOptions,
+      modulePath: process.env.LAB_NODE_DAEMON_ENTRY,
+      args: scriptArgs,
+      execPath: process.env.LAB_NODE_DAEMON_EXEC!,
+      execArgv: [...DAEMON_V8_FLAGS],
+      env: daemonEnv
+    })
+  }
   if (unwrapped && !fdClosingExec && !internalChild) {
     return forkProcess({
       ...childOptions,
