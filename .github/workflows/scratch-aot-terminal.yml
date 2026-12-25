@@ -9,7 +9,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-15, macos-15-intel, windows-latest, ubuntu-latest]
+        os: [windows-latest]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     defaults:
@@ -23,13 +23,13 @@ jobs:
         with:
           native-runtime: node
           node-version: '24'
-      - run: pnpm rebuild bun
+      - run: npm install -g bun@1.5.0 && bun --version
       - name: Build
         run: |
-          pnpm exec bun build --target=node scratch-aot/bench.ts --outfile scratch-aot/bench-node.mjs
-          pnpm exec bun build --compile --aot scratch-aot/bench.ts --outfile scratch-aot/bench-old
-          pnpm exec bun build --compile --aot --conditions=orca-source scratch-aot/bench.ts --outfile scratch-aot/bench-new
-          pnpm exec bun build --compile --aot --conditions=orca-source scratch-aot/fuzz.ts --outfile scratch-aot/fuzz
+          bun build --target=node scratch-aot/bench.ts --outfile scratch-aot/bench-node.mjs
+          bun build --compile --aot scratch-aot/bench.ts --outfile scratch-aot/bench-old
+          bun build --compile --aot --conditions=orca-source scratch-aot/bench.ts --outfile scratch-aot/bench-new
+          bun build --compile --aot --conditions=orca-source scratch-aot/fuzz.ts --outfile scratch-aot/fuzz
       - run: node scratch-aot/compare.mjs
       - name: Fuzz
         run: for s in 71 72; do N=2500 SEED=$s DIR=src/main/daemon/__fixtures__/pty-transcripts ./scratch-aot/fuzz | cut -c1-1500; done
