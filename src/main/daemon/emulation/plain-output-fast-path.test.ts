@@ -2,7 +2,7 @@ import { Terminal } from '@xterm/headless'
 import { Unicode11Addon } from '@xterm/addon-unicode11'
 import { describe, expect, it } from 'vitest'
 import { activateOrcaTerminalUnicodeProvider } from '../../../shared/terminal/appearance/terminal-unicode-provider'
-import { installAsciiPrintFastPath } from './ascii-print-fast-path'
+import { enablePlainOutputFastPath } from './plain-output-fast-path'
 
 type Cell = {
   content: number
@@ -45,7 +45,7 @@ function createTerminal(cols: number, rows: number, fast: boolean): Terminal {
   terminal.loadAddon(new Unicode11Addon())
   activateOrcaTerminalUnicodeProvider(terminal)
   if (fast) {
-    expect(installAsciiPrintFastPath(terminal)).toBe(true)
+    expect(enablePlainOutputFastPath(terminal)).toBe(true)
   }
   return terminal
 }
@@ -126,6 +126,15 @@ const PIECES: readonly ((random: (limit: number) => number) => string)[] = [
   (random) => `\x1b[${1 + random(12)};${1 + random(45)}H`,
   (random) => `\x1b[${random(48)}m`,
   (random) => `\x1b[38;5;${random(255)};48;2;${random(255)};1;2m`,
+  (random) => `\x1b[${random(12)};${random(45)}H${['', 'a', '漢', '\u0301', '\xad'][random(5)]}`,
+  () => '\x1b[H',
+  () => '\x1b[;5H',
+  () => '\x1b[70000;2H',
+  () => '\x1b[2:3H',
+  () => '\x1b[38;5m',
+  () => '─│┌',
+  (random) => `\x1b[1;7;3${random(8)}m`,
+  () => '\x1b[22;23;27;39;49m',
   () => '\x1b[4:3m',
   () => '\x1b[58;5;9m',
   () => '\x1b[0m',
@@ -178,7 +187,7 @@ function randomStream(random: (limit: number) => number, pieces: number): string
   return stream
 }
 
-describe('plain ASCII print fast path', () => {
+describe('plain output fast path', () => {
   it.each([
     ['a letter after an emoji joiner in an earlier write', ['👩\u200d', 'abc']],
     ['a letter after a joined narrow character', ['x\u200d', 'abc']],
@@ -215,13 +224,5 @@ describe('plain ASCII print fast path', () => {
       }
       expectSameScreen(2 + random(50), 3 + random(10), writes)
     }
-  })
-
-  it('leaves an unknown xterm untouched', () => {
-    const terminal = createTerminal(20, 5, false)
-    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: simulates a changed private field.
-    const input = coreOf(terminal)._inputHandler as unknown as { _dirtyRowTracker: unknown }
-    input._dirtyRowTracker = undefined
-    expect(installAsciiPrintFastPath(terminal)).toBe(false)
   })
 })

@@ -26,6 +26,7 @@ import {
   normalizePnpmDiff,
   pnpmDiffEnvironment
 } from './xterm-patch-text.mjs'
+import { addTypedSource } from './xterm-typed-source.mjs'
 
 const DEFAULT_REPO_ROOT = path.resolve(import.meta.dirname, '../../..', '..')
 const MANIFEST_RELATIVE_PATH = path.join('config', 'patches', 'xterm-upstream.json')
@@ -418,6 +419,9 @@ function regeneratePackage(packageEntry, manifest, context) {
     patchedDir,
     assertSourcemapPolicy(manifest)
   )
+  if (packageEntry.typedSource) {
+    addTypedSource(path.join(upstreamRoot, sourceDir), patchedDir, packageEntry.typedSource)
+  }
 
   // Leave checkout at pinned commit plus source patch, without publish-time stamp, so git diff remains the source patch alone.
   if (packageEntry.versionStampFile) {
